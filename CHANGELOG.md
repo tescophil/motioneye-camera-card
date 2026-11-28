@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- **Fixed:** camera images could have square corners, notably on phones, where Home Assistant sets the card corner radius to 0. Images now always have rounded corners (at least 12px), and `--me-tile-radius` overrides it
+
 ## 1.3.0
 
 - **New:** `orientation: horizontal` puts the camera tiles to the right of the main image, timeline bar and recording strip. Cards narrower than 600 px still stack the tiles below. Available in the visual editor as **Arrangement**
