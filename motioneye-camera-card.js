@@ -5,7 +5,7 @@
  * No build step, no dependencies.  MIT licence.
  */
 
-const CARD_VERSION = "1.3.2";
+const CARD_VERSION = "1.3.3";
 const CARD_TAG = "motioneye-camera-card";
 const QUALITY_KEY = "motioneye-camera-card:quality";
 const STRIP_TTL = 120000; // ms before a camera's recordings strip is refreshed in the background
@@ -319,7 +319,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes blink{from{opacity:1}to{opacity:.25}}
 @keyframes pulse{from{box-shadow:0 0 0 0 rgba(219,68,55,.7)}to{box-shadow:0 0 8px 2px rgba(219,68,55,.9)}}
 .live{padding:0 8px 8px}
-.tile{position:relative;overflow:hidden;background:#000;border-radius:var(--me-tile-radius,max(12px,var(--ha-card-border-radius,12px)));aspect-ratio:var(--ar,16/9);border:0;padding:0;display:block;width:100%}
+.tile{position:relative;overflow:hidden;background:#000;border-radius:var(--me-tile-radius,12px);aspect-ratio:var(--ar,16/9);border:0;padding:0;display:block;width:100%}
 .main img{object-fit:contain}
 .tile img{width:100%;height:100%;border-radius:inherit;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
 .main.motion,.thumb.motion{outline:2px solid var(--error-color,#db4437);animation:pulse 1s infinite alternate}

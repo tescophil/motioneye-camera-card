@@ -1,12 +1,16 @@
 # Changelog
 
+## 1.3.3
+
+- **Fixed:** camera images still had square corners when the dashboard sets the card corner radius to a plain `0` (as panel dashboards can), because the rounding rule was ignored in that case. Images now use a fixed 12px radius that no longer depends on Home Assistant's card radius. Override it with `--me-tile-radius`
+
 ## 1.3.2
 
 - **Fixed:** the images themselves are now rounded as well as their frames, so corners stay rounded in the horizontal arrangement and in browsers that don't clip images to a rounded frame
 
 ## 1.3.1
 
-- **Fixed:** camera images could have square corners, notably on phones, where Home Assistant sets the card corner radius to 0. Images now always have rounded corners (at least 12px), and `--me-tile-radius` overrides it
+- **Fixed:** camera images could have square corners, notably on phones, where Home Assistant sets the card corner radius to 0. Images now use a rounded radius, and `--me-tile-radius` overrides it
 
 ## 1.3.0
 
