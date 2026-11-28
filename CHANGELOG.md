@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
+- **New:** `orientation: horizontal` puts the camera tiles to the right of the main image, timeline bar and recording strip. Cards narrower than 600 px still stack the tiles below. Available in the visual editor as **Arrangement**
+- **New:** frozen live images are detected and reconnected automatically (`auto_reconnect`, on by default). A picture that hasn't changed for 15 seconds, or never appeared, gets a fresh connection, with a growing wait so a still scene isn't reconnected forever. The card also reconnects when restored from the back/forward cache
+- **Changed:** visual editor options reworded and reordered: **Show recording strip**, **Show timeline bar**, **Show timeline tab** and **Load camera recordings in the background** now sit together in that order, followed by **Reconnect frozen live images automatically**
 - **Docs:** the README now installs the card from the Home Assistant Marketplace, with an **Open in your Home Assistant** button, and no longer describes the HACS custom-repository steps
 
 ## 1.2.1

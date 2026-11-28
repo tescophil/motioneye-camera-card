@@ -5,17 +5,23 @@
  * No build step, no dependencies.  MIT licence.
  */
 
-const CARD_VERSION = "1.2.1";
+const CARD_VERSION = "1.3.0";
 const CARD_TAG = "motioneye-camera-card";
 const QUALITY_KEY = "motioneye-camera-card:quality";
 const STRIP_TTL = 120000; // ms before a camera's recordings strip is refreshed in the background
 const STRIP_ERROR_TTL = 30000; // ms before a failed strip load is retried
 const PRELOAD_PER_CAMERA = 8; // thumbnails fetched ahead of time per camera
 const MAX_BLOBS = 300; // cap on preloaded thumbnails kept in memory
+const STALL_MS = 15000; // a live image that hasn't changed for this long is treated as frozen
+const STALL_MAX_MS = 120000; // ...and the wait doubles up to this if reconnecting doesn't change anything (a static scene)
+const WATCH_EVERY = 3000; // how often the freeze watchdog looks at the live images
+const HORIZONTAL_MIN_WIDTH = 600; // below this width the horizontal arrangement stacks instead
 const BAR_TTL = 120000; // ms before the day timeline bar is refreshed in the background
 
 const DEFAULT_CONFIG = {
   layout: "grid", // grid | single
+  orientation: "vertical", // vertical (thumbnails below) | horizontal (thumbnails to the right, on wide cards)
+  auto_reconnect: true, // detect frozen live images and reconnect them
   default_quality: "auto", // auto | normal | low
   thumb_mode: "snapshot", // snapshot | stream
   thumb_quality: "follow", // follow | low | normal: which feed the grid tiles use (follow = same as the HD/SD button)
@@ -79,6 +85,8 @@ function normalizeConfig(config) {
   if (!["follow", "low", "normal"].includes(cfg.thumb_quality)) {
     throw new Error("`thumb_quality` must be follow, low or normal");
   }
+  cfg.orientation = cfg.orientation === "horizontal" ? "horizontal" : "vertical";
+  cfg.auto_reconnect = cfg.auto_reconnect !== false;
   cfg.select_on_motion = cfg.select_on_motion === true;
   const lock = Number(cfg.select_on_motion_lock);
   cfg.select_on_motion_lock = Number.isFinite(lock) ? Math.min(3600, Math.max(0, lock)) : 30;
@@ -122,6 +130,30 @@ function fingerprint(items) {
 function fitMode(imgRatio, boxRatio) {
   if (!(imgRatio > 0) || !(boxRatio > 0)) return "contain";
   return Math.abs(imgRatio / boxRatio - 1) <= 0.15 ? "cover" : "contain";
+}
+
+// Freeze detection for one live image. `st` is { sig, since, wait } and is updated in place.
+// `sig` is a fingerprint of the current frame (null = no frame yet, undefined = can't be read).
+// Returns true when the image has shown the same thing (or nothing) for long enough to reconnect it.
+// After each reconnect the wait doubles, so a camera that is simply looking at a still scene isn't reconnected forever.
+function watchStep(st, sig, now, stallMs = STALL_MS, maxMs = STALL_MAX_MS) {
+  if (sig === undefined) return false;
+  if (st.since == null) {
+    st.since = now;
+    st.wait = stallMs;
+  }
+  if (sig !== null && sig !== st.sig) {
+    st.sig = sig;
+    st.since = now;
+    st.wait = stallMs;
+    return false;
+  }
+  if (now - st.since >= st.wait) {
+    st.since = now;
+    st.wait = Math.min(maxMs, st.wait * 2);
+    return true;
+  }
+  return false;
 }
 
 // ---- day timeline bar helpers ----
@@ -303,6 +335,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .fs{position:absolute;right:6px;top:6px;background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;padding:0}
 .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font-size:.95rem;text-align:center;padding:12px;pointer-events:none}
 .note{margin:6px 4px 0;font-size:.8rem;color:var(--secondary-text-color)}
+.lcol{min-width:0}
+.live.h{display:grid;grid-template-columns:minmax(0,1fr) clamp(170px,calc(var(--cols,2)*16%),420px);column-gap:10px;align-items:start}
+.live.h #picker .grid{margin-top:0}
+.live.h #picker .chips{flex-wrap:wrap;overflow:visible;padding-top:0}
 .grid{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:6px;margin-top:6px;align-items:start}
 .thumb{cursor:pointer;background:#111}
 .thumb.sel{outline:2px solid var(--primary-color)}
@@ -456,6 +492,17 @@ class MotionEyeCameraCard extends HTMLElement {
     document.addEventListener("visibilitychange", this._onVis);
     this._onOnline = () => this._updateActive(true);
     window.addEventListener("online", this._onOnline);
+    this._onPageShow = (e) => {
+      if (e.persisted) this._updateActive(true); // restored from the back/forward cache: the streams are dead
+    };
+    window.addEventListener("pageshow", this._onPageShow);
+    if (typeof ResizeObserver !== "undefined") {
+      this._ro?.disconnect();
+      this._ro = new ResizeObserver(() => this._applyOrientation());
+      this._ro.observe(this);
+    }
+    clearInterval(this._watchTimer);
+    this._watchTimer = setInterval(() => this._watchTick(), WATCH_EVERY);
     this._onNet = () => {
       if (this._quality === "auto") {
         this._connectMain(true);
@@ -480,7 +527,10 @@ class MotionEyeCameraCard extends HTMLElement {
     this._io?.disconnect();
     document.removeEventListener("visibilitychange", this._onVis);
     window.removeEventListener("online", this._onOnline);
+    window.removeEventListener("pageshow", this._onPageShow);
     window.removeEventListener("keydown", this._onKey);
+    this._ro?.disconnect();
+    clearInterval(this._watchTimer);
     navigator.connection?.removeEventListener?.("change", this._onNet);
     clearInterval(this._ticker);
     this._unsubscribe();
@@ -568,6 +618,7 @@ class MotionEyeCameraCard extends HTMLElement {
           </div>
         </div>
         <div class="live" id="live">
+          <div class="lcol">
           <div class="tile main" id="main">
             <img id="mainImg" alt="" draggable="false">
             <span class="alert mflag"><i class="dot"></i>Motion</span>
@@ -579,6 +630,7 @@ class MotionEyeCameraCard extends HTMLElement {
           <div class="note" id="note" hidden></div>
           <div class="tbar" id="tbar" hidden></div>
           <div class="strip" id="strip" hidden></div>
+          </div>
           <div id="picker"></div>
         </div>
         <div id="timeline" hidden>
@@ -604,6 +656,7 @@ class MotionEyeCameraCard extends HTMLElement {
         </div>
       </ha-card>`;
 
+    this._applyOrientation();
     this._q("#title").textContent = c.title || "";
     this._q(".hdr .title").style.display = c.title ? "" : "flex";
     this._q("#viewSeg").onclick = (e) => {
@@ -819,6 +872,69 @@ class MotionEyeCameraCard extends HTMLElement {
     }
   }
 
+  /* ---------- horizontal arrangement ---------- */
+
+  // Thumbnails go to the right of the main image on wide cards; narrow cards (phones) always stack.
+  _applyOrientation() {
+    const live = this._q("#live");
+    if (!live || !this._config) return;
+    const wide = this.clientWidth >= HORIZONTAL_MIN_WIDTH;
+    live.classList.toggle("h", this._config.orientation === "horizontal" && wide);
+  }
+
+  /* ---------- frozen image watchdog ---------- */
+
+  // A tiny fingerprint of what an <img> is showing right now. null = no frame yet, undefined = unreadable.
+  _frameSig(img) {
+    if (!img || !img.naturalWidth) return null;
+    try {
+      const c = this._wdCanvas || (this._wdCanvas = document.createElement("canvas"));
+      c.width = 32;
+      c.height = 18;
+      const x = c.getContext("2d", { willReadFrequently: true });
+      x.drawImage(img, 0, 0, 32, 18);
+      const d = x.getImageData(0, 0, 32, 18).data;
+      let h = 0;
+      for (let i = 0; i < d.length; i++) h = (h * 31 + d[i]) | 0;
+      return h;
+    } catch (e) {
+      return undefined; // a cross-origin picture can't be read, so there is nothing to compare
+    }
+  }
+
+  _watchTick() {
+    const c = this._config;
+    if (!c || !c.auto_reconnect || !this._active || this._view !== "live" || this._modalOpen || document.hidden) {
+      this._wd = {};
+      return;
+    }
+    if (!this._wd) this._wd = {};
+    const now = Date.now();
+    const check = (key, img, fix) => {
+      if (!img || !img.getAttribute("src")) {
+        delete this._wd[key];
+        return;
+      }
+      const st = this._wd[key] || (this._wd[key] = {});
+      if (watchStep(st, this._frameSig(img), now)) fix();
+    };
+    check("main", this._q("#mainImg"), () => this._connectMain(true, true));
+    if (c.layout === "grid" && c.thumb_mode === "stream") {
+      this.shadowRoot.querySelectorAll(".thumb").forEach((tile) => {
+        const i = Number(tile.dataset.i);
+        check(`t${i}`, tile.querySelector("img"), () => this._reconnectThumb(i, tile));
+      });
+    }
+  }
+
+  _reconnectThumb(i, tile) {
+    const img = tile.querySelector("img");
+    const url = this._streamUrl(this._thumbEntity(this._cam(i)));
+    if (!img || !url) return;
+    img.removeAttribute("src"); // drop the dead connection first
+    img.src = `${url}${url.includes("?") ? "&" : "?"}_r=${Date.now()}`;
+  }
+
   /* ---------- main MJPEG stream ---------- */
 
   _detachMain() {
@@ -828,7 +944,8 @@ class MotionEyeCameraCard extends HTMLElement {
     this._mainKey = null;
   }
 
-  _connectMain(force = false) {
+  // fresh = the picture has frozen: close the connection and open a new one even though nothing else changed
+  _connectMain(force = false, fresh = false) {
     if (!this._hass || !this._config) return;
     if (!this._active || this._view !== "live" || this._modalOpen) {
       this._detachMain();
@@ -853,9 +970,15 @@ class MotionEyeCameraCard extends HTMLElement {
       this._q("#msg").textContent = "Camera unavailable";
       return;
     }
-    this._q("#msg").textContent = "Connecting\u2026";
+    this._q("#msg").textContent = fresh ? "Reconnecting\u2026" : "Connecting\u2026";
     this._mainKey = key;
-    img.src = url;
+    if (this._wd) delete this._wd.main;
+    if (fresh) {
+      img.removeAttribute("src");
+      img.src = `${url}${url.includes("?") ? "&" : "?"}_r=${Date.now()}`;
+    } else {
+      img.src = url;
+    }
   }
 
   _mainError() {
@@ -1966,6 +2089,13 @@ class MotionEyeCameraCardEditor extends HTMLElement {
         schema: [
           { name: "layout", selector: sel([{ value: "grid", label: "Grid" }, { value: "single", label: "Single + chips" }]) },
           {
+            name: "orientation",
+            selector: sel([
+              { value: "vertical", label: "Vertical (thumbnails below)" },
+              { value: "horizontal", label: "Horizontal (thumbnails to the right)" },
+            ]),
+          },
+          {
             name: "default_quality",
             selector: sel([
               { value: "auto", label: "Auto" },
@@ -2000,9 +2130,10 @@ class MotionEyeCameraCardEditor extends HTMLElement {
       { name: "select_on_motion", selector: { boolean: {} } },
       { name: "select_on_motion_lock", selector: { number: { min: 0, max: 3600, unit_of_measurement: "s", mode: "box" } } },
       { name: "strip", selector: { boolean: {} } },
-      { name: "strip_prefetch", selector: { boolean: {} } },
       { name: "timeline_bar", selector: { boolean: {} } },
       { name: "timeline", selector: { boolean: {} } },
+      { name: "strip_prefetch", selector: { boolean: {} } },
+      { name: "auto_reconnect", selector: { boolean: {} } },
     ];
   }
 
@@ -2015,21 +2146,23 @@ class MotionEyeCameraCardEditor extends HTMLElement {
           title: "Title",
           camera_entities: "Cameras",
           layout: "Layout",
+          orientation: "Arrangement",
           default_quality: "Default quality",
           thumb_mode: "Thumbnail mode",
           grid_columns: "Grid columns",
           snapshot_interval: "Snapshot interval",
           motion_hold: "Motion indicator hold",
           timeline_days: "Timeline days (0 = all)",
-          strip: "Show recordings strip under the main image",
-          strip_prefetch: "Load other cameras' recordings in the background",
-          timeline_bar: "Show the 24-hour timeline bar above the strip",
+          strip: "Show recording strip",
+          strip_prefetch: "Load camera recordings in the background",
+          timeline_bar: "Show timeline bar",
           strip_content: "Strip content",
           strip_limit: "Strip items",
           thumb_quality: "Grid tile quality",
           select_on_motion: "Select a camera as the main camera when it detects motion",
           select_on_motion_lock: "Pause auto-select after you pick a camera",
           timeline: "Show timeline tab",
+          auto_reconnect: "Reconnect frozen live images automatically",
         }[s.name] || s.name);
       this._form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
@@ -2111,6 +2244,7 @@ if (typeof module !== "undefined" && module.exports) {
     firstRisingEdge,
     fingerprint,
     fitMode,
+    watchStep,
     dayBounds,
     dayFraction,
     rollFrac,
