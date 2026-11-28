@@ -73,7 +73,6 @@ A fuller example is in [`examples/dashboard.yaml`](examples/dashboard.yaml).
 | `cameras` | required | List of `camera.*` entities, or objects with the per-camera options below |
 | `title` | none | Card title |
 | `layout` | `grid` | `grid` (main image plus tile grid) or `single` (main image plus camera chips) |
-| `orientation` | `vertical` | `vertical` puts the tiles below the main image. `horizontal` puts them to the right of the main image, timeline bar and recording strip (see [Horizontal arrangement](#horizontal-arrangement)) |
 | `default_quality` | `auto` | `auto`, `normal` (HD) or `low` (SD). The header button cycles Auto, SD and HD, and the choice is remembered per browser. This setting is only the starting point until you pick one |
 | `thumb_mode` | `snapshot` | `snapshot` (tiles refresh as still images) or `stream` (a live MJPEG stream in every tile) |
 | `thumb_quality` | `follow` | Which feed the grid tiles use: `follow` (same as the HD/SD button), `low` (always the low-res camera) or `normal` (always full-res) |
@@ -87,7 +86,6 @@ A fuller example is in [`examples/dashboard.yaml`](examples/dashboard.yaml).
 | `strip_content` | `both` | `both`, `videos` or `snapshots` |
 | `strip_limit` | `30` | Maximum items in the strip, 1 to 100 |
 | `strip_prefetch` | `true` | Load every camera's strip, and its first thumbnails, in the background so switching camera is instant (see [Background loading](#background-loading)) |
-| `auto_reconnect` | `true` | Detect live images that have frozen and reconnect them (see [Frozen images](#frozen-images)) |
 | `timeline_bar` | `true` | Show the 24-hour timeline bar above the recordings strip (see [24-hour timeline bar](#24-hour-timeline-bar)) |
 | `timeline` | `true` | Show the Timeline tab |
 | `timeline_days` | `7` | How many of the newest days of recordings to load per camera. `0` loads every available day |
@@ -168,14 +166,6 @@ With `select_on_motion: true`, a camera that starts detecting motion becomes the
 - If you tap a camera yourself, auto-select waits `select_on_motion_lock` seconds (default 30) before it can switch again, so it doesn't fight you
 - It uses the same motion sources as the indicator (the `motioneye.motion_detected` event or a `motion_entity`)
 
-### Horizontal arrangement
-
-Set `orientation: horizontal` to put the camera tiles in a column to the right of the main image, timeline bar and recording strip. `grid_columns` sets how many tiles sit side by side in that column. It is meant for wide dashboards, so on cards narrower than 600 px (phones, narrow columns) the tiles stack below the main image as usual.
-
-### Frozen images
-
-Live streams can stall without any error, for example after a Wi-Fi change, a phone sleeping or a motionEye restart, which used to need a trip to another dashboard and back. The card now checks the main image (and the tiles when `thumb_mode` is `stream`) every few seconds. If a picture hasn't changed for 15 seconds, or never appeared, it closes the connection and opens a fresh one. If reconnecting doesn't help, such as a camera looking at a perfectly still scene, it waits longer each time (up to two minutes), so it won't keep reconnecting. The card also reconnects when the page comes back from the back/forward cache or the network returns. Set `auto_reconnect: false` to turn the check off.
-
 ### Recordings strip
 
 Under the main image, a horizontal strip shows the selected camera's newest recordings first (leftmost). Scroll sideways to go back in time, and tap an item to open it. Use `strip_content` to show videos, snapshots or both. Items from earlier days show a short date before the time. Every clip is the same size, using the selected camera's shape. If motionEye has no thumbnail for a clip, a small video or photo icon is shown in its place.
@@ -200,7 +190,7 @@ A slim bar above the recordings strip shows the last 24 hours of recordings for 
 - **Tap the bar** to open the nearest recording in the viewer (use its arrows to step through). Tapping empty space just shows that time; on a mouse, hovering shows it too
 - It follows `strip_content`, reads at most `timeline_limit` items per kind per day, slides along with the clock every minute, and shows times as motionEye saved them
 
-Set `timeline_bar: false` to hide it. The colours can be changed with the CSS variables (for example via card-mod) `--me-bar-bg`, `--me-bar-activity`, `--me-bar-video`, `--me-bar-image`, `--me-bar-cursor` and `--me-bar-window`. Camera images have rounded corners (at least 12px, or your theme's card radius if larger); override with `--me-tile-radius`. For browsing older days, use the Timeline tab.
+Set `timeline_bar: false` to hide it. The colours can be changed with the CSS variables (for example via card-mod) `--me-bar-bg`, `--me-bar-activity`, `--me-bar-video`, `--me-bar-image`, `--me-bar-cursor` and `--me-bar-window`. For browsing older days, use the Timeline tab.
 
 ### Timeline tab
 

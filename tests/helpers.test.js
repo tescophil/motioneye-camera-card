@@ -258,38 +258,3 @@ test("buildCamera sets, trims and clears options and keeps unknown keys", () => 
   });
   assert.deepEqual(bar.buildCamera("camera.g", c, { name: "Garage" }), { entity: "camera.g", extra: 1, name: "Garage" });
 });
-
-// ---- freeze watchdog and new options ----
-test("watchStep only fires once a frame has stayed the same for the whole wait", () => {
-  const st = {};
-  assert.equal(bar.watchStep(st, 111, 0), false); // first frame
-  assert.equal(bar.watchStep(st, 222, 5000), false); // picture changed: all good
-  assert.equal(bar.watchStep(st, 222, 10000), false); // 5 s of the same frame
-  assert.equal(bar.watchStep(st, 222, 21000), true); // 16 s unchanged: frozen
-});
-
-test("watchStep backs off when reconnecting doesn't change a still scene, and resets on change", () => {
-  const st = {};
-  bar.watchStep(st, 1, 0);
-  assert.equal(bar.watchStep(st, 1, 15000), true); // first reconnect after 15 s
-  assert.equal(bar.watchStep(st, 1, 30000), false); // now it waits 30 s
-  assert.equal(bar.watchStep(st, 1, 45000), true);
-  assert.equal(bar.watchStep(st, 2, 46000), false); // the picture moves again
-  assert.equal(bar.watchStep(st, 2, 61000), true); // wait is back to 15 s
-});
-
-test("watchStep treats a stream that never produces a frame as frozen, and ignores unreadable frames", () => {
-  const st = {};
-  assert.equal(bar.watchStep(st, null, 0), false);
-  assert.equal(bar.watchStep(st, null, 16000), true);
-  assert.equal(bar.watchStep({}, undefined, 999999), false);
-});
-
-test("normalizeConfig handles orientation and auto_reconnect", () => {
-  const base = { cameras: ["camera.a"] };
-  assert.equal(bar.normalizeConfig(base).orientation, "vertical");
-  assert.equal(bar.normalizeConfig({ ...base, orientation: "horizontal" }).orientation, "horizontal");
-  assert.equal(bar.normalizeConfig({ ...base, orientation: "sideways" }).orientation, "vertical");
-  assert.equal(bar.normalizeConfig(base).auto_reconnect, true);
-  assert.equal(bar.normalizeConfig({ ...base, auto_reconnect: false }).auto_reconnect, false);
-});
