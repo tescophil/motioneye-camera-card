@@ -200,7 +200,7 @@ A slim bar above the recordings strip shows the last 24 hours of recordings for 
 - **Tap the bar** to open the nearest recording in the viewer (use its arrows to step through). Tapping empty space just shows that time; on a mouse, hovering shows it too
 - It follows `strip_content`, reads at most `timeline_limit` items per kind per day, slides along with the clock every minute, and shows times as motionEye saved them
 
-Set `timeline_bar: false` to hide it. The colours can be changed with the CSS variables (for example via card-mod) `--me-bar-bg`, `--me-bar-activity`, `--me-bar-video`, `--me-bar-image`, `--me-bar-cursor` and `--me-bar-window`. Camera images always have 12px rounded corners, whatever Home Assistant's card style (including panel dashboards, which use square cards); change it with `--me-tile-radius`. For browsing older days, use the Timeline tab.
+Set `timeline_bar: false` to hide it. The colours can be changed with the CSS variables (for example via card-mod) `--me-bar-bg`, `--me-bar-activity`, `--me-bar-video`, `--me-bar-image`, `--me-bar-cursor` and `--me-bar-window`. Camera images have rounded corners (at least 12px, or your theme's card radius if larger); override with `--me-tile-radius`. For browsing older days, use the Timeline tab.
 
 ### Timeline tab
 
