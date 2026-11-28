@@ -5,7 +5,7 @@
  * No build step, no dependencies.  MIT licence.
  */
 
-const CARD_VERSION = "1.3.1";
+const CARD_VERSION = "1.3.2";
 const CARD_TAG = "motioneye-camera-card";
 const QUALITY_KEY = "motioneye-camera-card:quality";
 const STRIP_TTL = 120000; // ms before a camera's recordings strip is refreshed in the background
@@ -321,7 +321,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .live{padding:0 8px 8px}
 .tile{position:relative;overflow:hidden;background:#000;border-radius:var(--me-tile-radius,max(12px,var(--ha-card-border-radius,12px)));aspect-ratio:var(--ar,16/9);border:0;padding:0;display:block;width:100%}
 .main img{object-fit:contain}
-.tile img{width:100%;height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
+.tile img{width:100%;height:100%;border-radius:inherit;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
 .main.motion,.thumb.motion{outline:2px solid var(--error-color,#db4437);animation:pulse 1s infinite alternate}
 .main.expanded{position:fixed;inset:0;z-index:9999;border-radius:0;aspect-ratio:auto;width:100%;height:100%}
 .label{position:absolute;left:0;right:0;bottom:0;padding:14px 10px 6px;text-align:left;font-weight:500;color:#fff;text-shadow:0 1px 3px #000;background:linear-gradient(transparent,rgba(0,0,0,.65));pointer-events:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
