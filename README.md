@@ -22,11 +22,15 @@ A Lovelace card for Home Assistant that turns your [motionEye](https://github.co
 
 ## Screenshots
 
-| Live view | Timeline |
+| Live view (vertical) | Timeline |
 | --- | --- |
-| ![Live view: a large main camera image with a motion indicator, a strip of recent recordings underneath and a grid of the other cameras](https://raw.githubusercontent.com/tescophil/motioneye-camera-card/main/docs/images/live-view.jpg) | ![Timeline: videos and snapshots grouped by day, with a summary of how many days were loaded](https://raw.githubusercontent.com/tescophil/motioneye-camera-card/main/docs/images/timeline.jpg) |
+| ![Vertical live view: a large main camera image with a motion indicator, a 24-hour timeline bar, a strip of recent recordings and a grid of the other cameras](https://raw.githubusercontent.com/tescophil/motioneye-camera-card/main/docs/images/live-view-vertical.jpg) | ![Timeline: videos and snapshots grouped by day, with a summary of how many clips were loaded](https://raw.githubusercontent.com/tescophil/motioneye-camera-card/main/docs/images/timeline.jpg) |
 
-The **Live** view (left) shows the selected camera with its latest recordings in a scrolling strip, and a grid of the other cameras. Tap a tile to make it the main camera. A pulsing red outline marks a camera that is detecting motion. The **Timeline** (right) lists the selected camera's videos and snapshots by day.
+Live view (horizontal arrangement, for wide cards):
+
+![Horizontal live view: the main image, timeline bar and recordings strip on the left with the camera tiles in a column on the right](https://raw.githubusercontent.com/tescophil/motioneye-camera-card/main/docs/images/live-view-horizontal.jpg)
+
+The **Live** view shows the selected camera with its 24-hour timeline bar and latest recordings in a scrolling strip, and the other cameras as tiles, either underneath (vertical) or to the right (horizontal). Tap a tile to make it the main camera. A pulsing red outline marks a camera that is detecting motion. The **Timeline** lists the selected camera's videos and snapshots by day.
 
 ## Requirements
 
