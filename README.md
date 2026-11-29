@@ -122,6 +122,10 @@ The main image is a live MJPEG stream, opened with the camera entity's access to
 
 The stream is closed whenever the card is scrolled out of view, the browser tab or app is in the background, the Timeline tab is open, or a recording is being viewed. It reconnects with a short back-off if it drops, for example after a token rotation or a network change.
 
+### Switching camera
+
+Tapping a tile makes that camera the main image. With `thumb_mode: stream` the card reuses the stream the tile is already playing, so the switch is instant. Otherwise the main image shows the tile's current frame straight away and swaps to live video when the first frame arrives. Background loading waits for the new stream to connect, so it never competes with it.
+
 ### SD / HD / Auto
 
 - **HD** always uses the camera entity itself

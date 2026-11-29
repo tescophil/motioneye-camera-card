@@ -5,7 +5,7 @@
  * No build step, no dependencies.  MIT licence.
  */
 
-const CARD_VERSION = "1.3.0";
+const CARD_VERSION = "1.4.0";
 const CARD_TAG = "motioneye-camera-card";
 const QUALITY_KEY = "motioneye-camera-card:quality";
 const STRIP_TTL = 120000; // ms before a camera's recordings strip is refreshed in the background
@@ -325,9 +325,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .main.motion,.thumb.motion{outline:2px solid var(--error-color,#db4437);animation:pulse 1s infinite alternate}
 .main.expanded{position:fixed;inset:0;z-index:9999;border-radius:0;aspect-ratio:auto;width:100%;height:100%}
 .label{position:absolute;left:0;right:0;bottom:0;padding:14px 10px 6px;text-align:left;font-weight:500;color:#fff;text-shadow:0 1px 3px #000;background:linear-gradient(transparent,rgba(0,0,0,.65));pointer-events:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.main .label{font-size:1.15rem;padding-right:70px}
+.main .label{font-size:1.15rem}
+.main .still{position:absolute;inset:0}
 .thumb .label{font-size:.95rem}
-.badge{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 7px;font-size:.8rem;font-weight:700;border:1px solid rgba(255,255,255,.6)}
+.badge{position:absolute;left:6px;top:6px;height:34px;box-sizing:border-box;display:flex;align-items:center;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:0 9px;font-size:.8rem;font-weight:700;border:1px solid rgba(255,255,255,.6)}
 .mflag{position:absolute;left:8px;top:8px;display:none}
 .motion>.mflag{display:inline-flex}
 .mdot{position:absolute;right:8px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--error-color,#db4437);display:none;animation:blink 1s infinite alternate}
@@ -590,6 +591,21 @@ class MotionEyeCameraCard extends HTMLElement {
     return this._hass.hassUrl(pic.replace("/api/camera_proxy/", "/api/camera_proxy_stream/"));
   }
 
+  // The live URL for the main image. If a stream tile is already playing this camera, use that tile's exact URL:
+  // the browser then shares the connection it already has, so the switch is instant. A newly built URL carries a
+  // newer access token (Home Assistant rotates them every few minutes), which would count as a different picture
+  // and open a brand new stream.
+  _mainUrl(entity) {
+    if (this._config.thumb_mode === "stream" && this._config.layout === "grid") {
+      const path = `/api/camera_proxy_stream/${entity}`;
+      for (const img of this.shadowRoot.querySelectorAll(".thumb img")) {
+        const src = img.getAttribute("src");
+        if (src && src.includes(path) && img.naturalWidth) return src;
+      }
+    }
+    return this._streamUrl(entity);
+  }
+
   _snapUrl(entity) {
     const pic = this._picture(entity);
     if (!pic) return null;
@@ -620,6 +636,7 @@ class MotionEyeCameraCard extends HTMLElement {
         <div class="live" id="live">
           <div class="lcol">
           <div class="tile main" id="main">
+            <img class="still" id="mainStill" alt="" draggable="false" hidden>
             <img id="mainImg" alt="" draggable="false">
             <span class="alert mflag"><i class="dot"></i>Motion</span>
             <button class="fs" id="fs" title="Fullscreen"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
@@ -669,6 +686,8 @@ class MotionEyeCameraCard extends HTMLElement {
     this._q("#mainImg").onload = (e) => {
       this._retry = 0;
       this._q("#msg").textContent = "";
+      this._hideStill();
+      this._streamSettled();
       // match the tile to the camera's real aspect ratio so nothing is cropped or letterboxed
       const { naturalWidth: w, naturalHeight: h } = e.target;
       if (w > 0 && h > 0) {
@@ -678,7 +697,10 @@ class MotionEyeCameraCard extends HTMLElement {
         this._arCache[this._cam().entity] = `${w} / ${h}`;
       }
     };
-    this._q("#mainImg").onerror = () => this._mainError();
+    this._q("#mainImg").onerror = () => {
+      this._streamSettled();
+      this._mainError();
+    };
     this._q("#picker").onclick = (e) => {
       const el = e.target.closest("[data-i]");
       if (!el) return;
@@ -817,7 +839,11 @@ class MotionEyeCameraCard extends HTMLElement {
     }
     this._updateSelectionUi();
     this._updateStatus();
+    // show what the tile is showing right now, so there is a picture while the full stream connects
+    this._hideStill();
+    const shown = this._view === "live" && this._showStill(i);
     this._connectMain(true);
+    if (shown && this._mainKey) this._q("#msg").textContent = "";
     if (this._view === "timeline") this._loadTimeline();
     else {
       this._loadStrip();
@@ -935,6 +961,50 @@ class MotionEyeCameraCard extends HTMLElement {
     img.src = `${url}${url.includes("?") ? "&" : "?"}_r=${Date.now()}`;
   }
 
+  /* ---------- instant stand-in while a stream connects ---------- */
+
+  // Copy the camera's tile (live or snapshot) into the still layer. Returns false if the tile has nothing to show yet.
+  _showStill(i) {
+    const tile = this.shadowRoot.querySelector(`.thumb[data-i="${i}"] img`);
+    const still = this._q("#mainStill");
+    if (!tile || !tile.naturalWidth || !still) return false;
+    try {
+      const w = Math.min(tile.naturalWidth, 960);
+      const h = Math.round((w * tile.naturalHeight) / tile.naturalWidth);
+      const c = this._stillCanvas || (this._stillCanvas = document.createElement("canvas"));
+      c.width = w;
+      c.height = h;
+      c.getContext("2d").drawImage(tile, 0, 0, w, h);
+      still.src = c.toDataURL("image/jpeg", 0.85);
+    } catch (e) {
+      return false; // the picture can't be read: fall back to the normal "Connecting" message
+    }
+    if (!this._arCache[this._cam(i).entity]) this._q("#main").style.setProperty("--ar", `${tile.naturalWidth} / ${tile.naturalHeight}`);
+    still.hidden = false;
+    return true;
+  }
+
+  _hideStill() {
+    const still = this._q("#mainStill");
+    if (!still || still.hidden) return;
+    still.hidden = true;
+    still.removeAttribute("src");
+  }
+
+  // The new main stream gets the connections first: background loading waits until it has a frame (or 8 s pass).
+  _streamPending() {
+    this._mainPending = true;
+    clearTimeout(this._pendTimer);
+    this._pendTimer = setTimeout(() => this._streamSettled(), 8000);
+  }
+
+  _streamSettled() {
+    if (!this._mainPending) return;
+    this._mainPending = false;
+    clearTimeout(this._pendTimer);
+    this._pumpPreload();
+  }
+
   /* ---------- main MJPEG stream ---------- */
 
   _detachMain() {
@@ -942,6 +1012,8 @@ class MotionEyeCameraCard extends HTMLElement {
     const img = this._q("#mainImg");
     if (img && this._mainKey) img.removeAttribute("src"); // closes the MJPEG connection
     this._mainKey = null;
+    this._hideStill();
+    this._streamSettled();
   }
 
   // fresh = the picture has frozen: close the connection and open a new one even though nothing else changed
@@ -962,7 +1034,7 @@ class MotionEyeCameraCard extends HTMLElement {
       note.textContent = `Low-res camera ${cam.low_entity} not found - showing full resolution. See README for the proxy camera YAML.`;
     }
     if (!force && key === this._mainKey) return;
-    const url = this._streamUrl(pick.entity);
+    const url = fresh ? this._streamUrl(pick.entity) : this._mainUrl(pick.entity);
     const img = this._q("#mainImg");
     if (!url) {
       this._mainKey = null;
@@ -972,6 +1044,7 @@ class MotionEyeCameraCard extends HTMLElement {
     }
     this._q("#msg").textContent = fresh ? "Reconnecting\u2026" : "Connecting\u2026";
     this._mainKey = key;
+    this._streamPending();
     if (this._wd) delete this._wd.main;
     if (fresh) {
       img.removeAttribute("src");
@@ -1032,7 +1105,7 @@ class MotionEyeCameraCard extends HTMLElement {
       // stagger requests so we never exhaust the browser's per-host connection limit
       setTimeout(() => {
         const url = this._snapUrl(entity);
-        if (!url || !this._active) return;
+        if (!url || !this._active || this._mainPending) return;
         const pre = new Image();
         pre.onload = () => {
           img.src = url;
@@ -1508,6 +1581,7 @@ class MotionEyeCameraCard extends HTMLElement {
     const gen = this._gen;
     try {
       for (const cam of todo) {
+        while (this._mainPending && gen === this._gen) await new Promise((r) => setTimeout(r, 300));
         if (gen !== this._gen || !this._active || this._view !== "live") break;
         if (c.strip && !this._stripFresh(this._strip[cam.entity])) await this._refreshStrip(cam);
         if (barToo && !this._barFresh(cam.entity)) await this._refreshBar(cam);
@@ -1554,6 +1628,7 @@ class MotionEyeCameraCard extends HTMLElement {
   }
 
   _pumpPreload() {
+    if (this._mainPending) return; // the main stream goes first; _streamSettled() restarts this
     while (this._preActive < 2 && this._preQueue.length) {
       const { raw, done } = this._preQueue.shift();
       const gen = this._gen;

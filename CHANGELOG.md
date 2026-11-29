@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- **Fixed:** switching camera sometimes showed "Connecting…" for a few seconds in `thumb_mode: stream`. Home Assistant rotates camera access tokens every few minutes, so the main image's freshly built stream URL no longer matched the tile that was already streaming that camera, and the browser opened a brand new stream. The main image now reuses the tile's own stream URL, so the browser shares the connection it already has and the switch is instant
+- **New:** when a camera is picked, the main image shows that tile's current frame straight away (instead of a "Connecting…" message) until the new stream delivers its first frame. This also covers cases where the tile can't be reused, such as SD tiles with an HD main image
+- **New:** the new main stream goes first: background loading of recordings, snapshot refreshes and thumbnail preloading wait until it has a frame (or 8 seconds), so they can't queue ahead of it. Live tiles are never paused
+- **Changed:** the HD/SD badge moved to the top left of the main image, level with the fullscreen button
+
 ## 1.3.0
 
 - **New:** `orientation: horizontal` puts the camera tiles to the right of the main image, timeline bar and recording strip. Cards narrower than 600 px still stack the tiles below. Available in the visual editor as **Arrangement**
