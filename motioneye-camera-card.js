@@ -599,8 +599,11 @@ class MotionEyeCameraCard extends HTMLElement {
     if (this._config.thumb_mode === "stream" && this._config.layout === "grid") {
       const path = `/api/camera_proxy_stream/${entity}`;
       for (const img of this.shadowRoot.querySelectorAll(".thumb img")) {
-        const src = img.getAttribute("src");
-        if (src && src.includes(path) && img.naturalWidth) return src;
+        const src = img.getAttribute("src") || "";
+        const at = src.indexOf(path);
+        // the entity id must end there: camera.garage is not camera.garage_low
+        const end = at < 0 ? "" : src.charAt(at + path.length);
+        if (at >= 0 && (end === "" || end === "?" || end === "&") && img.naturalWidth) return src;
       }
     }
     return this._streamUrl(entity);
