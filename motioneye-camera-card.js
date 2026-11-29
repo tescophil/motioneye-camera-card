@@ -328,12 +328,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .main .label{font-size:1.15rem}
 .main .still{position:absolute;inset:0}
 .thumb .label{font-size:.95rem}
-.badge{position:absolute;left:6px;top:6px;height:34px;box-sizing:border-box;display:flex;align-items:center;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:0 9px;font-size:.8rem;font-weight:700;border:1px solid rgba(255,255,255,.6)}
+.badge{position:absolute;right:36px;top:6px;height:24px;box-sizing:border-box;display:flex;align-items:center;background:rgba(0,0,0,.6);color:#fff;border-radius:5px;padding:0 7px;font-size:.56rem;font-weight:700;border:1px solid rgba(255,255,255,.6)}
 .mflag{position:absolute;left:8px;top:8px;display:none}
 .motion>.mflag{display:inline-flex}
 .mdot{position:absolute;right:8px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--error-color,#db4437);display:none;animation:blink 1s infinite alternate}
 .thumb.motion .mdot{display:block}
-.fs{position:absolute;right:6px;top:6px;background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;padding:0}
+.fs{position:absolute;right:6px;top:6px;background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;padding:0;--mdc-icon-size:17px}
 .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ddd;font-size:.95rem;text-align:center;padding:12px;pointer-events:none}
 .note{margin:6px 4px 0;font-size:.8rem;color:var(--secondary-text-color)}
 .lcol{min-width:0}
