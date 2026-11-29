@@ -1905,11 +1905,26 @@ class MotionEyeCameraCard extends HTMLElement {
       </div>`;
     this._placeBarCursor();
     this._snapBar();
+    this._thinAxis();
     this._updateStripWindow();
+  }
+
+  // Hide any hour label that would touch the one before it ("Now" and the first hour on a narrow card).
+  _thinAxis() {
+    const labels = [...this.shadowRoot.querySelectorAll(".tb-axis span")];
+    let right = -Infinity;
+    for (const l of labels) {
+      l.style.visibility = "";
+      const r = l.getBoundingClientRect();
+      if (!r.width) continue;
+      if (r.left < right + 6) l.style.visibility = "hidden";
+      else right = r.right;
+    }
   }
 
   // Put the markers on whole device pixels so their edges stay sharp instead of being smeared across two.
   _snapBar() {
+    this._thinAxis();
     const bar = this._q(".tb-bar");
     if (!bar || !bar.clientWidth) return;
     const w = bar.clientWidth;
