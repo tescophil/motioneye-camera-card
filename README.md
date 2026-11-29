@@ -8,14 +8,17 @@ A Lovelace card for Home Assistant that turns your [motionEye](https://github.co
 
 - **Live MJPEG main view** from the camera entities created by Home Assistant's core `motioneye` integration
 - **Grid layout**: a large main image with a tile grid below it. Tap a tile to promote that camera to the main view. A `single` layout with camera chips is also available
+- **Horizontal and vertical layouts**: put the camera tiles below the main image (vertical) or in a column to its right (horizontal, for wide cards; narrow cards such as phones always stack)
 - **Recordings strip**: a horizontal, scrolling strip of the selected camera's latest videos and/or snapshots under the main image, newest first
 - **24-hour timeline bar**: a slim bar above the strip showing when the camera recorded over the last day. Tap it to open a recording; a box on it follows what is visible in the strip
 - **Timeline tab**: all recent videos and snapshots, grouped by day, with an in-card player and viewer
 - **Motion indication**: pulsing border and badge on the camera, plus a header alert when any camera sees motion
 - **SD / HD / Auto**: switch to low-resolution streams on slow connections using Home Assistant's `proxy` camera platform
 - **Mobile-friendly**: streams stop when the card is off-screen or the app is in the background; grid tiles use refreshed snapshots rather than many parallel streams
+- **Fast camera switching**: picking a camera is instant. In stream mode the main image reuses the stream the tile is already playing, otherwise it shows the tile's current frame at once, and the new stream is given priority over background loading
+- **Stream monitoring**: live images that freeze (a stalled connection, a motionEye restart, a phone waking up) are detected and reconnected automatically, with no need to leave the dashboard and come back
 - **No cropping**: every image keeps its camera's real aspect ratio, so on-screen timestamps stay visible
-- Visual editor (including each camera's name, low-res camera and motion sensor), no build step, no dependencies
+- **Visual editor**: every option, including each camera's name, low-res camera and motion sensor, can be set in the editor. No build step, no dependencies
 
 ## Screenshots
 
