@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- **Fixed:** going straight from one dashboard view with a camera card to another view with a camera card could leave the camera that was showing on the first view frozen on the second, while the other cameras showed "Connecting…" and loaded normally. Both cards requested the identical stream URL, so the browser reused the old connection's last frame instead of opening a new stream. Each card now adds a private marker to its stream URLs every time it becomes active, so it always gets its own live connection. Switching cameras within a card is still instant
+
 ## 1.4.0
 
 - **Fixed:** on narrow cards the "Now" label on the timeline bar overlapped the first hour label. Labels that would touch the previous one are now hidden

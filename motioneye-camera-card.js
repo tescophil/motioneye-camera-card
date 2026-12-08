@@ -5,7 +5,7 @@
  * No build step, no dependencies.  MIT licence.
  */
 
-const CARD_VERSION = "1.4.0";
+const CARD_VERSION = "1.4.1";
 const CARD_TAG = "motioneye-camera-card";
 const QUALITY_KEY = "motioneye-camera-card:quality";
 const STRIP_TTL = 120000; // ms before a camera's recordings strip is refreshed in the background
@@ -407,6 +407,7 @@ class MotionEyeCameraCard extends HTMLElement {
     this._view = "live";
     this._quality = null;
     this._active = false;
+    this._sid = Date.now().toString(36);
     this._visible = true;
     this._motionTs = {};
     this._regInfo = {};
@@ -588,7 +589,11 @@ class MotionEyeCameraCard extends HTMLElement {
   _streamUrl(entity) {
     const pic = this._picture(entity);
     if (!pic) return null;
-    return this._hass.hassUrl(pic.replace("/api/camera_proxy/", "/api/camera_proxy_stream/"));
+    const url = this._hass.hassUrl(pic.replace("/api/camera_proxy/", "/api/camera_proxy_stream/"));
+    // _c is private to this card's current activation. Another card showing the same camera (e.g. on the dashboard
+    // you just left) used the identical URL; the browser would hand this card that stream's last, dead frame and
+    // never reconnect. Streams inside one card still share a URL, so instant switching is unaffected.
+    return `${url}${url.includes("?") ? "&" : "?"}_c=${this._sid}`;
   }
 
   // The live URL for the main image. If a stream tile is already playing this camera, use that tile's exact URL:
@@ -890,6 +895,7 @@ class MotionEyeCameraCard extends HTMLElement {
     const was = this._active;
     this._active = this.isConnected && this._visible !== false && !document.hidden;
     if (this._active === was && !force) return;
+    if (this._active) this._sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     if (this._active && this._view === "live") {
       this._connectMain(true);
       this._startThumbs();
